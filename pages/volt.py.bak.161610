@@ -1,0 +1,42 @@
+from core.theme import BLACK
+from core.ui import text, draw_header_center_logo, right_buttons
+from services.pi_power import read_throttled_bits, decode_throttled, cpu_temp_c
+
+def draw(surface, state, assets):
+    surface.fill(BLACK)
+    draw_header_center_logo(surface, "VOLTAGE / POWER", assets.logo_center)
+
+    y = 28 + 10
+
+    bits, raw = read_throttled_bits()
+    if bits is None:
+        text(surface, "vcgencmd not available", 6+8, y, 18); y += 22
+        text(surface, "Install libraspberrypi-bin", 6+8, y, 16); y += 22
+    else:
+        flags = decode_throttled(bits)
+        # 5V rail health
+        rail = "UNDER-VOLTAGE" if flags["uv_now"] else "OK"
+        text(surface, "5V RAIL", 6+8, y, 18); y += 20
+        text(surface, rail, 6+20, y, 28); y += 34
+
+        # Now status
+        text(surface, "NOW", 6+8, y, 18); y += 20
+        now_line = f"cap:{'Y' if flags['cap_now'] else 'N'}  thr:{'Y' if flags['thr_now'] else 'N'}"
+        text(surface, now_line, 6+20, y, 22); y += 28
+
+        # Since boot
+        text(surface, "HISTORY", 6+8, y, 18); y += 20
+        hist_line = f"uv:{'Y' if flags['uv_hist'] else 'N'}  cap:{'Y'}" \
+                    f" if flags['cap_hist'] else 'N'}  thr:{'Y' if flags['thr_hist'] else 'N'}"
+        # Fix f-string split:
+        hist_line = f"uv:{'Y' if flags['uv_hist'] else 'N'}  cap:{'Y' if flags['cap_hist'] else 'N'}  thr:{'Y' if flags['thr_hist'] else 'N'}"
+        text(surface, hist_line, 6+20, y, 22); y += 28
+
+    # CPU temp (useful proxy)
+    t = cpu_temp_c()
+    if t is not None:
+        text(surface, "CPU TEMP", 6+8, y, 18); y += 20
+        text(surface, f"{t:.1f}°C", 6+20, y, 28); y += 28
+
+    btns = right_buttons(surface, ["HOME","BACK","MENU"])
+    return btns, ["HOME","BACK","MENU"], []
